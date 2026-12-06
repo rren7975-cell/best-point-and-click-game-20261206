@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>The Lighthouse Keeper's Last Light</title>
+<style>
+  :root {
+    --ink: #f4ead8;
+    --muted: #c9b896;
+    --brass: #c9a227;
+    --brass-dark: #8a6d1f;
+    --panel: #2b2118;
+    --panel-2: #241a12;
+    --line: #6b4a2f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #171008; }
+  body { font-family: Georgia, "Times New Roman", serif; color: var(--ink); }
+
+  #stage {
+    position: relative; width: 100vw; height: 100vh; max-width: calc(100vh * 1.6);
+    margin: 0 auto; display: flex; flex-direction: column;
+    background: #171008; overflow: hidden;
+  }
+
+  /* ---- header: title, objective, buttons ---- */
+  #header {
+    flex: 0 0 44px; display: flex; align-items: center; gap: 16px;
+    padding: 0 14px; background: var(--panel-2); border-bottom: 2px solid var(--line);
+  }
+  #header h1 { font-size: 17px; margin: 0; letter-spacing: 0.5px; color: var(--brass); white-space: nowrap; }
+  #objective {
+    flex: 1; text-align: center; font-style: italic; font-size: 15px; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #objective::before { content: "✦ "; color: var(--brass); }
+  .hbtn {
+    font-family: inherit; font-size: 14px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  .hbtn:hover, .hbtn:focus-visible { border-color: var(--brass); color: var(--brass); outline: none; }
+
+  /* ---- scene ---- */
+  #scene { position: relative; flex: 0 0 596px; height: 596px; overflow: hidden; background: #241a12; }
+  #scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hotspots { position: absolute; inset: 0; }
+
+  .hotspot {
+    position: absolute; padding: 0; background: transparent; border: 2px solid transparent;
+    border-radius: 10px; cursor: pointer;
+  }
+  .hotspot .dot {
+    position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    border-radius: 50%; background: rgba(201, 162, 39, 0.9);
+    box-shadow: 0 0 0 0 rgba(201, 162, 39, 0.55);
+    animation: pulse 2.2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(201, 162, 39, 0.55); }
+    70% { box-shadow: 0 0 0 12px rgba(201, 162, 39, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(201, 162, 39, 0); }
+  }
+  .hotspot:hover, .hotspot:focus-visible { border-color: rgba(255, 217, 122, 0.9); outline: none; background: rgba(255, 217, 122, 0.10); }
+  .hotspot:hover .dot, .hotspot:focus-visible .dot { animation: none; background: #ffd97a; }
+  .hotspot .tip {
+    position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+    background: rgba(23, 16, 8, 0.94); color: var(--ink); border: 1px solid var(--brass);
+    border-radius: 5px; padding: 3px 9px; font-size: 13px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.12s;
+  }
+  .hotspot:hover .tip, .hotspot:focus-visible .tip { opacity: 1; }
+
+  /* scene life: rain, fire, keeper's idle sway, lightning */
+  #rainGroup line { stroke: #9fb6c9; stroke-width: 2; opacity: 0.45; animation: rain 0.7s linear infinite; }
+  @keyframes rain { from { transform: translateY(-14px); } to { transform: translateY(14px); } }
+  #stoveFire { animation: flicker 0.9s ease-in-out infinite alternate; transform-origin: 1175px 500px; }
+  @keyframes flicker { from { opacity: 0.75; transform: scaleY(0.94); } to { opacity: 1; transform: scaleY(1.06); } }
+  #keeper { animation: bob 3.2s ease-in-out infinite; transform-origin: 505px 555px; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  #lightning { opacity: 0; }
+  #lightning.flash { animation: flash 0.55s ease-out; }
+  @keyframes flash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+  #lampGlow, #lampBeams { opacity: 0; transition: opacity 1.2s ease; }
+  #lampGlow.lit, #lampBeams.lit { opacity: 1; }
+  #lampGlass.lit rect.glass { fill: #ffe9a8; }
+  #lampGlass.lit path.ring { stroke: #ffd97a; }
+  #catGroup { transition: transform 0.8s ease; }
+  #catGroup.moved { transform: translate(38px, 6px); }
+  #drawerFront { transition: transform 0.6s ease; }
+  #drawerFront.open { transform: translateY(46px); }
+
+  /* ---- overlays: title and win ---- */
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(16, 10, 5, 0.72); z-index: 5; text-align: center;
+  }
+  .overlay[hidden] { display: none; }
+  .panel {
+    background: var(--panel); border: 2px solid var(--brass); border-radius: 12px;
+    padding: 28px 40px; max-width: 620px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 34px; color: var(--brass); letter-spacing: 0.5px; }
+  .panel p { margin: 10px 0; font-size: 16px; line-height: 1.55; color: var(--ink); }
+  .panel p.small { font-size: 13.5px; color: var(--muted); }
+  .bigbtn {
+    font-family: inherit; font-size: 18px; color: #171008; background: var(--brass);
+    border: none; border-radius: 8px; padding: 11px 30px; margin-top: 12px; cursor: pointer;
+  }
+  .bigbtn:hover, .bigbtn:focus-visible { background: #ffd97a; outline: none; }
+  #winStats { font-size: 15px; color: var(--muted); }
+
+  /* ---- dialogue ---- */
+  #dialogue {
+    flex: 0 0 96px; display: flex; gap: 14px; align-items: flex-start;
+    padding: 14px 18px; background: var(--panel); border-top: 2px solid var(--line); cursor: pointer;
+  }
+  #dialogue.empty { cursor: default; }
+  #speaker {
+    flex: 0 0 92px; font-weight: bold; color: var(--brass); font-size: 15px; padding-top: 2px;
+  }
+  #dlgText { flex: 1; font-size: 17px; line-height: 1.5; min-height: 44px; }
+  #dlgHint { flex: 0 0 auto; font-size: 13px; color: var(--muted); padding-top: 4px; white-space: nowrap; }
+  #dialogue.typing #dlgText::after { content: "▌"; color: var(--brass); animation: blink 0.7s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---- inventory ---- */
+  #inventory {
+    flex: 0 0 64px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; background: var(--panel-2); border-top: 2px solid var(--line);
+  }
+  #inventory .label { font-size: 13px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  #slots { display: flex; gap: 8px; }
+  .slot {
+    width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 8px;
+    background: var(--panel); display: flex; align-items: center; justify-content: center;
+    font-family: inherit; cursor: pointer; padding: 0; position: relative;
+  }
+  .slot svg { width: 34px; height: 34px; }
+  .slot .key { position: absolute; right: 2px; bottom: 1px; font-size: 10px; color: var(--muted); }
+  .slot.filled:hover, .slot.filled:focus-visible { border-color: var(--brass); outline: none; }
+  .slot.selected { border-color: #ffd97a; background: #3d2f16; box-shadow: 0 0 10px rgba(255, 217, 122, 0.5); }
+  #selLabel { margin-left: auto; font-size: 14px; font-style: italic; color: var(--muted); }
+
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="header">
+    <h1>The Lighthouse Keeper's Last Light</h1>
+    <div id="objective" role="status">Light the great lamp before the storm hits.</div>
+    <button class="hbtn" id="muteBtn" type="button" aria-label="Mute sound">🔊 Sound</button>
+    <button class="hbtn" id="helpBtn" type="button" aria-label="How to play">?</button>
+  </header>
+
+  <div id="scene">
+    <svg viewBox="0 0 1280 596" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3a2c1e"/><stop offset="1" stop-color="#2a1f14"/>
+        </linearGradient>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2c3e52"/><stop offset="0.7" stop-color="#1d2b3a"/><stop offset="1" stop-color="#16303f"/>
+        </linearGradient>
+        <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#22414f"/><stop offset="1" stop-color="#0f2029"/>
+        </linearGradient>
+        <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#8a6d1f"/><stop offset="0.5" stop-color="#c9a227"/><stop offset="1" stop-color="#8a6d1f"/>
+        </linearGradient>
+        <linearGradient id="beamGradL" gradientUnits="userSpaceOnUse" x1="850" y1="250" x2="420" y2="250">
+          <stop offset="0" stop-color="#ffd97a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="beamGradR" gradientUnits="userSpaceOnUse" x1="1030" y1="250" x2="1280" y2="250">
+          <stop offset="0" stop-color="#ffd97a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="glowGrad" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.85"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="fireGrad" cx="0.5" cy="0.8" r="0.6">
+          <stop offset="0" stop-color="#ffcf6e"/><stop offset="0.6" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- walls and floor -->
+      <rect x="0" y="0" width="1280" height="596" fill="url(#wallGrad)"/>
+      <rect x="0" y="430" width="1280" height="166" fill="#241a12"/>
+      <g stroke="#1a120a" stroke-width="2">
+        <line x1="0" y1="470" x2="1280" y2="470"/><line x1="0" y1="516" x2="1280" y2="516"/><line x1="0" y1="562" x2="1280" y2="562"/>
+      </g>
+      <ellipse cx="640" cy="560" rx="270" ry="26" fill="#5a2e22" opacity="0.85"/>
+      <ellipse cx="640" cy="560" rx="230" ry="19" fill="#7a3d2a" opacity="0.7"/>
+
+      <!-- storm window -->
+      <g id="windowGroup">
+        <path d="M70 330 L70 120 Q70 40 235 40 Q400 40 400 120 L400 330 Z" fill="#6b4a2f"/>
+        <path d="M88 330 L88 128 Q88 58 235 58 Q382 58 382 128 L382 330 Z" fill="url(#skyGrad)"/>
+        <path d="M88 250 Q160 230 235 252 Q310 274 382 250 L382 330 L88 330 Z" fill="url(#seaGrad)"/>
+        <g stroke="#dfe9f2" stroke-width="3" fill="none" opacity="0.8">
+          <path d="M110 285 q14 -8 28 0 t28 0 t28 0 t28 0 t28 0 t28 0"/>
+          <path d="M120 305 q14 -8 28 0 t28 0 t28 0 t28 0 t28 0"/>
+        </g>
+        <g fill="#2c3e52">
+          <ellipse cx="150" cy="120" rx="52" ry="20"/><ellipse cx="200" cy="100" rx="60" ry="24"/>
+          <ellipse cx="300" cy="130" rx="58" ry="20"/><ellipse cx="340" cy="104" rx="44" ry="18"/>
+        </g>
+        <g id="rainGroup" stroke="#9fb6c9" stroke-width="2" opacity="0.45">
+          <line x1="120" y1="80" x2="112" y2="120"/><line x1="180" y1="70" x2="172" y2="110"/>
+          <line x1="240" y1="90" x2="232" y2="130"/><line x1="300" y1="70" x2="292" y2="110"/>
+          <line x1="350" y1="95" x2="342" y2="135"/><line x1="150" y1="180" x2="142" y2="220"/>
+          <line x1="270" y1="190" x2="262" y2="230"/><line x1="330" y1="170" x2="322" y2="210"/>
+        </g>
+        <polygon id="lightning" points="250,60 228,140 246,140 222,215 268,120 248,120 272,60" fill="#fff8d0"/>
+        <g stroke="#6b4a2f" stroke-width="10">
+          <line x1="235" y1="40" x2="235" y2="330"/><line x1="70" y1="185" x2="400" y2="185"/>
+        </g>
+      </g>
+
+      <!-- framed chart -->
+      <g>
+        <rect x="460" y="60" width="160" height="120" fill="#6b4a2f"/>
+        <rect x="468" y="68" width="144" height="104" fill="#e8dcc0"/>
+        <path d="M480 150 Q520 120 560 140 T600 130" stroke="#2c4a5a" stroke-width="3" fill="none"/>
+        <path d="M480 160 Q530 150 600 158" stroke="#8a6d1f" stroke-width="2" fill="none"/>
+        <circle cx="540" cy="132" r="4" fill="#a33"/><text x="478" y="92" font-size="13" fill="#2c4a5a" font-family="Georgia, serif">CHART OF THE BAY</text>
+      </g>
+
+      <!-- hanging lamp -->
+      <g>
+        <line x1="640" y1="0" x2="640" y2="46" stroke="#1a120a" stroke-width="4"/>
+        <circle cx="640" cy="72" r="30" fill="#ffe9a8" opacity="0.9"/>
+        <path d="M612 52 Q640 30 668 52 L660 78 Q640 88 620 78 Z" fill="url(#brassGrad)"/>
+        <circle cx="640" cy="72" r="46" fill="url(#glowGrad)" opacity="0.35"/>
+      </g>
+
+      <!-- shelf with oil can -->
+      <g id="shelfGroup">
+        <rect x="960" y="120" width="280" height="12" fill="#6b4a2f"/>
+        <rect x="970" y="132" width="10" height="26" fill="#4a321f"/><rect x="1220" y="132" width="10" height="26" fill="#4a321f"/>
+        <g id="oilcanGroup">
+          <rect x="1150" y="78" width="62" height="42" rx="6" fill="#7a7f85"/>
+          <rect x="1150" y="78" width="62" height="10" rx="5" fill="#9aa0a6"/>
+          <path d="M1212 84 L1236 70 L1236 78 L1212 92 Z" fill="#7a7f85"/>
+          <path d="M1150 84 Q1132 84 1132 100 L1132 112 L1150 112 Z" fill="#5a5f65"/>
+          <circle cx="1181" cy="99" r="7" fill="#5a5f65"/>
+        </g>
+        <g>
+          <rect x="1085" y="84" width="40" height="36" rx="4" fill="#4a6b7a"/>
+          <rect x="1085" y="84" width="40" height="8" rx="4" fill="#6b8a99"/>
+        </g>
+        <g stroke="#a8894f" stroke-width="5" fill="none">
+          <circle cx="1060" cy="102" r="16"/><circle cx="1060" cy="102" r="9"/>
+        </g>
+      </g>
+
+      <!-- desk -->
+      <g id="deskGroup">
+        <rect x="60" y="380" width="370" height="20" fill="#6b4a2f"/>
+        <rect x="60" y="380" width="370" height="6" fill="#8a6a42"/>
+        <rect x="72" y="400" width="16" height="160" fill="#4a321f"/>
+        <rect x="402" y="400" width="16" height="160" fill="#4a321f"/>
+        <rect x="190" y="400" width="180" height="160" fill="#54371f"/>
+        <g id="drawerInterior">
+          <rect x="200" y="412" width="160" height="96" fill="#1d130b"/>
+          <g id="lensInDrawer">
+            <circle cx="280" cy="460" r="34" fill="#9fc4a8" opacity="0.95"/>
+            <circle cx="280" cy="460" r="26" fill="none" stroke="#e8dcc0" stroke-width="2"/>
+            <circle cx="280" cy="460" r="16" fill="none" stroke="#e8dcc0" stroke-width="2"/>
+            <circle cx="280" cy="460" r="6" fill="#e8dcc0"/>
+          </g>
+        </g>
+        <g id="drawerFront">
+          <rect x="196" y="408" width="168" height="100" rx="4" fill="#6b4a2f" stroke="#4a321f" stroke-width="2"/>
+          <circle cx="280" cy="458" r="9" fill="url(#brassGrad)"/>
+          <circle cx="280" cy="458" r="3.5" fill="#241a12"/>
+          <rect x="216" y="428" width="40" height="6" rx="3" fill="#4a321f"/>
+          <rect x="304" y="428" width="40" height="6" rx="3" fill="#4a321f"/>
+        </g>
+        <g id="logbookGroup">
+          <rect x="300" y="352" width="96" height="30" rx="3" fill="#7a2e2e" transform="rotate(-3 348 367)"/>
+          <rect x="306" y="356" width="84" height="22" rx="2" fill="#e8dcc0" transform="rotate(-3 348 367)"/>
+          <line x1="312" y1="362" x2="384" y2="358" stroke="#2c4a5a" stroke-width="1.5" transform="rotate(-3 348 367)"/>
+          <line x1="312" y1="369" x2="384" y2="365" stroke="#2c4a5a" stroke-width="1.5" transform="rotate(-3 348 367)"/>
+        </g>
+        <g id="biscuitGroup">
+          <ellipse cx="165" cy="378" rx="48" ry="10" fill="#e8dcc0"/>
+          <ellipse cx="165" cy="376" rx="48" ry="10" fill="#f4ead8"/>
+          <g id="biscuitFood">
+            <circle cx="150" cy="368" r="13" fill="#d9a45b"/><circle cx="172" cy="366" r="13" fill="#d9a45b"/>
+            <g fill="#8a5a22"><circle cx="146" cy="365" r="1.6"/><circle cx="153" cy="370" r="1.6"/><circle cx="168" cy="363" r="1.6"/><circle cx="175" cy="369" r="1.6"/></g>
+          </g>
+        </g>
+      </g>
+
+      <!-- the great lamp -->
+      <g id="lampGroup">
+        <circle id="lampGlow" cx="940" cy="270" r="230" fill="url(#glowGrad)"/>
+        <g id="lampBeams">
+          <polygon points="850,250 420,170 420,330" fill="url(#beamGradL)"/>
+          <polygon points="1030,250 1280,180 1280,330" fill="url(#beamGradR)" opacity="0.7"/>
+        </g>
+        <rect x="880" y="500" width="120" height="42" rx="6" fill="#4a321f"/>
+        <rect x="900" y="470" width="80" height="34" fill="url(#brassGrad)"/>
+        <rect x="928" y="380" width="24" height="92" fill="url(#brassGrad)"/>
+        <path d="M860 110 Q940 70 1020 110 L1020 130 Q940 100 860 130 Z" fill="url(#brassGrad)"/>
+        <rect x="918" y="62" width="44" height="26" rx="4" fill="#8a6d1f"/>
+        <g id="lampGlass">
+          <rect x="852" y="118" width="176" height="268" rx="18" fill="#26343f"/>
+          <g class="glass" fill="#3d5266">
+            <rect class="glass" x="866" y="132" width="148" height="240" rx="12" fill="#3d5266"/>
+          </g>
+          <g stroke="#c9a227" stroke-width="3" fill="none">
+            <path class="ring" d="M940 140 L940 360"/>
+            <path class="ring" d="M866 254 L1014 254"/>
+            <ellipse class="ring" cx="940" cy="254" rx="66" ry="110"/>
+            <ellipse class="ring" cx="940" cy="254" rx="40" ry="72"/>
+          </g>
+          <circle cx="940" cy="254" r="16" fill="#ffd97a" opacity="0.9"/>
+          <g stroke="#8a6d1f" stroke-width="6">
+            <line x1="852" y1="190" x2="1028" y2="190"/><line x1="852" y1="318" x2="1028" y2="318"/>
+          </g>
+        </g>
+        <rect x="846" y="384" width="188" height="16" rx="4" fill="url(#brassGrad)"/>
+      </g>
+
+      <!-- stove and Brine -->
+      <g id="stoveGroup">
+        <rect x="1120" y="180" width="26" height="230" fill="#2e2a26"/>
+        <rect x="1100" y="400" width="150" height="150" rx="10" fill="#2e2a26"/>
+        <rect x="1112" y="412" width="126" height="126" rx="6" fill="#1d1a18"/>
+        <g id="stoveFire">
+          <ellipse cx="1175" cy="500" rx="34" ry="26" fill="url(#fireGrad)"/>
+          <path d="M1160 512 Q1175 470 1190 512 Q1175 500 1160 512 Z" fill="#ffcf6e"/>
+        </g>
+        <rect x="1140" y="392" width="70" height="10" rx="4" fill="#3a3532"/>
+        <circle cx="1175" cy="378" r="16" fill="#7a7f85"/>
+      </g>
+      <g>
+        <ellipse cx="1050" cy="552" rx="72" ry="16" fill="#7a3d2a"/>
+        <ellipse cx="1050" cy="548" rx="58" ry="11" fill="#8a4a34"/>
+      </g>
+      <g id="catGroup">
+        <ellipse cx="1050" cy="536" rx="46" ry="20" fill="#8a8a8a"/>
+        <circle cx="1012" cy="528" r="17" fill="#8a8a8a"/>
+        <polygon points="1000,516 1004,500 1012,514" fill="#8a8a8a"/>
+        <polygon points="1020,514 1028,500 1030,518" fill="#8a8a8a"/>
+        <polygon points="1003,513 1005,503 1010,512" fill="#d9a4b0"/>
+        <path d="M1092 540 Q1112 536 1108 520" stroke="#8a8a8a" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <g stroke="#6a6a6a" stroke-width="3" fill="none">
+          <path d="M1028 528 q10 -4 20 0"/><path d="M1030 542 q10 -4 20 0"/><path d="M1060 530 q10 -4 18 2"/>
+        </g>
+        <circle cx="1006" cy="526" r="2.4" fill="#241a12"/>
+        <path d="M1000 534 q4 3 8 0" stroke="#241a12" stroke-width="1.6" fill="none"/>
+      </g>
+      <g id="keyGroup" style="display:none">
+        <g transform="rotate(-18 1062 540)">
+          <circle cx="1052" cy="540" r="8" fill="none" stroke="#c9a227" stroke-width="5"/>
+          <rect x="1058" y="537" width="26" height="6" fill="#c9a227"/>
+          <rect x="1076" y="537" width="5" height="10" fill="#c9a227"/>
+          <rect x="1068" y="537" width="5" height="10" fill="#c9a227"/>
+        </g>
+      </g>
+
+      <!-- Wren, the new keeper -->
+      <g id="keeper">
+        <ellipse cx="505" cy="556" rx="34" ry="8" fill="#000" opacity="0.3"/>
+        <path d="M478 520 L472 556 L492 556 L496 522 Z" fill="#3a2c1e"/>
+        <path d="M514 520 L520 556 L540 556 L534 520 Z" fill="#3a2c1e"/>
+        <path d="M470 330 Q505 300 540 330 L552 520 L458 520 Z" fill="#e8b93b"/>
+        <path d="M470 330 Q505 300 540 330 L546 400 L464 400 Z" fill="#d9a92e"/>
+        <path d="M472 340 Q460 400 466 470" stroke="#b8891f" stroke-width="4" fill="none"/>
+        <path d="M538 340 Q550 400 544 470" stroke="#b8891f" stroke-width="4" fill="none"/>
+        <g stroke="#8a6d1f" stroke-width="3" fill="none">
+          <line x1="478" y1="360" x2="532" y2="360"/><line x1="476" y1="410" x2="534" y2="410"/><line x1="476" y1="460" x2="534" y2="460"/>
+        </g>
+        <circle cx="505" cy="292" r="26" fill="#e8c39a"/>
+        <path d="M479 292 Q478 258 505 256 Q532 258 531 292 Q530 272 505 270 Q480 272 479 292 Z" fill="#5a3a22"/>
+        <path d="M479 290 Q476 320 484 336 L492 330 Q484 312 486 292 Z" fill="#5a3a22"/>
+        <path d="M531 290 Q534 320 526 336 L518 330 Q526 312 524 292 Z" fill="#5a3a22"/>
+        <circle cx="496" cy="292" r="2.6" fill="#241a12"/><circle cx="514" cy="292" r="2.6" fill="#241a12"/>
+        <path d="M498 306 Q505 310 512 306" stroke="#8a5a3c" stroke-width="2" fill="none"/>
+        <path d="M490 300 Q496 297 500 300" stroke="#8a5a3c" stroke-width="1.6" fill="none"/>
+        <path d="M510 300 Q514 297 520 300" stroke="#8a5a3c" stroke-width="1.6" fill="none"/>
+        <path d="M538 350 Q560 380 556 420" stroke="#e8b93b" stroke-width="13" fill="none" stroke-linecap="round"/>
+        <g>
+          <rect x="548" y="418" width="22" height="30" rx="5" fill="none" stroke="#8a6d1f" stroke-width="3"/>
+          <rect x="553" y="426" width="12" height="16" rx="3" fill="#ffe9a8"/>
+          <circle cx="559" cy="434" r="16" fill="url(#glowGrad)" opacity="0.5"/>
+        </g>
+        <path d="M472 350 Q452 380 458 418" stroke="#e8b93b" stroke-width="13" fill="none" stroke-linecap="round"/>
+        <circle cx="458" cy="422" r="8" fill="#e8c39a"/>
+      </g>
+    </svg>
+    <div id="hotspots"></div>
+
+    <div class="overlay" id="titleOverlay">
+      <div class="panel">
+        <h2>The Lighthouse Keeper's Last Light</h2>
+        <p>First night as keeper, and the great lamp is dark. A storm is an hour out. Light the lamp before it hits — that is the whole job.</p>
+        <p class="small">Click the glowing spots to look, take and use things. Click an item in your inventory, then click where it belongs. Keys 1–4 pick items, Tab moves between spots, Enter uses one, M mutes.</p>
+        <button class="bigbtn" id="beginBtn" type="button">Begin the night</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="winOverlay" hidden>
+      <div class="panel">
+        <h2>The Light Is Lit</h2>
+        <p>The beam sweeps the sea, steady and gold. Out past the rain, ships will see it. They will come home.</p>
+        <p id="winStats"></p>
+        <button class="bigbtn" id="againBtn" type="button">Keep another night</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue" role="button" tabindex="0" aria-label="Dialogue: click to continue">
+    <div id="speaker"></div>
+    <div id="dlgText"></div>
+    <div id="dlgHint"></div>
+  </div>
+
+  <div id="inventory">
+    <span class="label">Satchel</span>
+    <div id="slots"></div>
+    <span id="selLabel"></span>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
